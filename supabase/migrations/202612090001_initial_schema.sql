@@ -348,7 +348,14 @@ drop policy if exists "messages_read_room" on public.messages;
 create policy "messages_read_room" on public.messages for select to authenticated using (public.is_room_member(room_id));
 drop policy if exists "messages_insert_as_self" on public.messages;
 create policy "messages_insert_as_self" on public.messages for insert to authenticated
-with check (sender_id = auth.uid() and public.is_room_member(room_id));
+with check (
+  sender_id = auth.uid() and public.is_room_member(room_id)
+  and (kind = 'text' or (
+    kind = 'audio'
+    and split_part(media_path, '/', 1) = room_id::text
+    and split_part(media_path, '/', 2) = auth.uid()::text
+  ))
+);
 drop policy if exists "messages_delete_own" on public.messages;
 create policy "messages_delete_own" on public.messages for delete to authenticated
 using (sender_id = auth.uid() and public.is_room_member(room_id));
@@ -396,7 +403,11 @@ drop policy if exists "memories_read_room" on public.memories;
 create policy "memories_read_room" on public.memories for select to authenticated using (public.is_room_member(room_id));
 drop policy if exists "memories_insert_self" on public.memories;
 create policy "memories_insert_self" on public.memories for insert to authenticated
-with check (author_id = auth.uid() and public.is_room_member(room_id));
+with check (
+  author_id = auth.uid() and public.is_room_member(room_id)
+  and split_part(media_path, '/', 1) = room_id::text
+  and split_part(media_path, '/', 2) = auth.uid()::text
+);
 drop policy if exists "memories_delete_own" on public.memories;
 create policy "memories_delete_own" on public.memories for delete to authenticated
 using (author_id = auth.uid() and public.is_room_member(room_id));
@@ -435,6 +446,13 @@ using (
   and public.is_room_member(((storage.foldername(name))[1])::uuid)
   and (storage.foldername(name))[2] = auth.uid()::text
 );
+
+alter table public.messages replica identity full;
+alter table public.message_reactions replica identity full;
+alter table public.calendar_events replica identity full;
+alter table public.journal_entries replica identity full;
+alter table public.memories replica identity full;
+alter table public.room_members replica identity full;
 
 -- Enable Realtime publication for shared data (safe to rerun).
 do $$
