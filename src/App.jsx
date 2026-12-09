@@ -198,14 +198,16 @@ function App() {
       setUser(nextUser)
       setDisplayName(nextUser?.user_metadata?.display_name || '')
       setBootLoading(Boolean(nextUser))
+      if (nextUser) loadRoom(nextUser)
       setAuthLoading(false)
     })
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       const nextUser = nextSession?.user || null
       setSession(nextSession)
       setUser(nextUser)
       setDisplayName(nextUser?.user_metadata?.display_name || '')
       setBootLoading(Boolean(nextUser))
+      if (nextUser && event !== 'INITIAL_SESSION') loadRoom(nextUser)
       if (!nextUser) {
         setRoom(null)
         setProfile(null)
@@ -220,11 +222,7 @@ function App() {
       alive = false
       authListener.subscription.unsubscribe()
     }
-  }, [])
-
-  useEffect(() => {
-    if (user) loadRoom(user)
-  }, [user, loadRoom])
+  }, [loadRoom])
 
   useEffect(() => {
     if (!supabase || !room?.id || !user?.id) return
