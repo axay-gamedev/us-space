@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 const initialNotes = [
@@ -21,20 +21,22 @@ const Icon = ({ children, className = '' }) => <span className={`icon ${classNam
 
 function App() {
   const [active, setActive] = useState('home')
-  const [notes, setNotes] = useState(initialNotes)
-  const [events, setEvents] = useState(initialEvents)
+  const [notes, setNotes] = useState(() => { try { return JSON.parse(localStorage.getItem('us-space:notes')) || initialNotes } catch { return initialNotes } })
+  const [events, setEvents] = useState(() => { try { return JSON.parse(localStorage.getItem('us-space:events')) || initialEvents } catch { return initialEvents } })
   const [composer, setComposer] = useState('')
   const [showRoom, setShowRoom] = useState(false)
   const [roomCode, setRoomCode] = useState('')
-  const [joined, setJoined] = useState(false)
   const [showEvent, setShowEvent] = useState(false)
   const [calendarOffset, setCalendarOffset] = useState(0)
   const [recording, setRecording] = useState(false)
   const [voiceError, setVoiceError] = useState('')
   const [eventTitle, setEventTitle] = useState('')
   const [letter, setLetter] = useState('')
-  const [letters, setLetters] = useState([])
+  const [letters, setLetters] = useState(() => { try { return JSON.parse(localStorage.getItem('us-space:letters')) || [] } catch { return [] } })
   const fileRef = useRef(null)
+  useEffect(() => { try { localStorage.setItem('us-space:notes', JSON.stringify(notes.filter(note => !note.audioUrl))) } catch {} }, [notes])
+  useEffect(() => { try { localStorage.setItem('us-space:events', JSON.stringify(events)) } catch {} }, [events])
+  useEffect(() => { try { localStorage.setItem('us-space:letters', JSON.stringify(letters)) } catch {} }, [letters])
   const now = new Date()
   const dateLabel = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)
   const calendarDate = new Date(now.getFullYear(), now.getMonth() + calendarOffset, 1)
@@ -102,7 +104,7 @@ function App() {
         </nav>
         <div className="rail-bottom">
           <div className="people-stack"><span className="avatar avatar-you">A</span><span className="avatar avatar-them">♡</span></div>
-          <div><strong>Just the two of us</strong><small>{joined ? 'Room connected' : 'Your private corner'}</small></div>
+          <div><strong>Just the two of us</strong><small>Your private corner</small></div>
           <button className="tiny-icon" onClick={() => setShowRoom(true)} aria-label="Room settings">···</button>
         </div>
       </aside>
@@ -143,7 +145,7 @@ function App() {
           </section>
         </div>}
 
-        {active === 'calendar' && <div className="page-content inner-page"><div className="eyebrow">ALL THE DAYS AHEAD</div><h1>Our <em>calendar.</em></h1><p className="subheading">Little plans, important dates, and days worth remembering.</p><div className="calendar-layout"><section className="calendar-card card"><div className="calendar-head"><button className="icon-button" onClick={() => setCalendarOffset(value => value - 1)}>‹</button><h2>{monthLabel}</h2><button className="icon-button" onClick={() => setCalendarOffset(value => value + 1)}>›</button></div><div className="calendar-grid">{['S','M','T','W','T','F','S'].map((d,i)=><span className="weekday" key={i}>{d}</span>)}{calendarDays.map((d,i)=><span key={i} className={calendarDate.getMonth() === now.getMonth() && calendarDate.getFullYear() === now.getFullYear() && d === now.getDate() ? 'calendar-day today' : 'calendar-day'}>{d || ''}{events.some(e => e.day === d) && <i/>}</span>)}</div><div className="calendar-legend"><span><i className="legend-today"/> Today</span><span><i className="legend-event"/> Our dates</span></div></section><section className="dates-panel"><div className="section-heading"><div><div className="eyebrow">SAVE THE DATE</div><h2>Things to look forward to</h2></div><button className="primary-button" onClick={() => setShowEvent(true)}>＋ Add date</button></div>{events.map((ev,i)=><div className="date-list-item card" key={i}><div className="event-date"><b>{ev.day}</b><small>{ev.month}</small></div><div className="event-info"><strong>{ev.title}</strong><small>{ev.detail}</small></div><span className="event-mark">♡</span></div>)}</section></div></div>}
+        {active === 'calendar' && <div className="page-content inner-page"><div className="eyebrow">ALL THE DAYS AHEAD</div><h1>Our <em>calendar.</em></h1><p className="subheading">Little plans, important dates, and days worth remembering.</p><div className="calendar-layout"><section className="calendar-card card"><div className="calendar-head"><button className="icon-button" onClick={() => setCalendarOffset(value => value - 1)}>‹</button><h2>{monthLabel}</h2><button className="icon-button" onClick={() => setCalendarOffset(value => value + 1)}>›</button></div><div className="calendar-grid">{['S','M','T','W','T','F','S'].map((d,i)=><span className="weekday" key={i}>{d}</span>)}{calendarDays.map((d,i)=><span key={i} className={calendarDate.getMonth() === now.getMonth() && calendarDate.getFullYear() === now.getFullYear() && d === now.getDate() ? 'calendar-day today' : 'calendar-day'}>{d || ''}{events.some(e => e.day === d && e.month === new Intl.DateTimeFormat('en', { month: 'short' }).format(calendarDate).toUpperCase()) && <i/>}</span>)}</div><div className="calendar-legend"><span><i className="legend-today"/> Today</span><span><i className="legend-event"/> Our dates</span></div></section><section className="dates-panel"><div className="section-heading"><div><div className="eyebrow">SAVE THE DATE</div><h2>Things to look forward to</h2></div><button className="primary-button" onClick={() => setShowEvent(true)}>＋ Add date</button></div>{events.map((ev,i)=><div className="date-list-item card" key={i}><div className="event-date"><b>{ev.day}</b><small>{ev.month}</small></div><div className="event-info"><strong>{ev.title}</strong><small>{ev.detail}</small></div><span className="event-mark">♡</span></div>)}</section></div></div>}
 
         {active === 'memories' && <div className="page-content inner-page"><div className="eyebrow">A COLLECTION OF US</div><h1>Memory <em>lane.</em></h1><p className="subheading">The moments that make an ordinary day feel like something.</p><div className="memory-intro card"><div className="memory-symbol">✧</div><div><h2>Every memory has a place here.</h2><p>Photos, little notes, unexpected moments. Start collecting your favourites.</p></div></div><div className="memory-list">{notes.map(n=><div className="memory-entry card" key={n.id}><span className="memory-entry-icon">{n.type === 'voice' ? '♫' : '♡'}</span><div><small>{n.time}</small><p>{n.text}</p></div></div>)}</div></div>}
 
