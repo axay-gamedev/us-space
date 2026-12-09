@@ -207,7 +207,7 @@ function App() {
       setUser(nextUser)
       setDisplayName(nextUser?.user_metadata?.display_name || '')
       setBootLoading(Boolean(nextUser))
-      if (nextUser && event !== 'INITIAL_SESSION') loadRoom(nextUser)
+      if (nextUser && event !== 'INITIAL_SESSION') window.setTimeout(() => loadRoom(nextUser), 0)
       if (!nextUser) {
         setRoom(null)
         setProfile(null)
