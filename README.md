@@ -29,7 +29,7 @@ A private, mobile-first shared space for exactly two people: a relationship log,
 2. In **Project Settings → API**, copy the Project URL and the publishable key (or legacy anon key) into `.env.local`:
    ```dotenv
    VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
    ```
 3. Install the Supabase CLI (one option):
    ```bash
@@ -50,7 +50,7 @@ If you already use the Supabase CLI globally, the local `npm install --save-dev 
 Import the GitHub repository into Vercel, then add these Environment Variables in the Vercel project settings:
 
 - `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY` for the legacy fallback)
 
 Redeploy after adding them. Add your Vercel production domain (and any preview domain you use) to Supabase Auth's Redirect URLs.
 
