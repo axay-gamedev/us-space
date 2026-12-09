@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import './App.css'
 
 const initialNotes = [
@@ -28,19 +28,20 @@ function App() {
   const [roomCode, setRoomCode] = useState('')
   const [joined, setJoined] = useState(false)
   const [showEvent, setShowEvent] = useState(false)
+  const [calendarOffset, setCalendarOffset] = useState(0)
+  const [recording, setRecording] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
   const [eventTitle, setEventTitle] = useState('')
   const [letter, setLetter] = useState('')
   const [letters, setLetters] = useState([])
   const fileRef = useRef(null)
   const now = new Date()
   const dateLabel = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)
-  const daysTogether = 127
-  const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(now)
-  const calendarDays = useMemo(() => {
-    const first = new Date(now.getFullYear(), now.getMonth(), 1).getDay()
-    const count = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-    return [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)]
-  }, [now.getMonth(), now.getFullYear()])
+  const calendarDate = new Date(now.getFullYear(), now.getMonth() + calendarOffset, 1)
+  const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(calendarDate)
+  const firstDay = calendarDate.getDay()
+  const daysInMonth = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 0).getDate()
+  const calendarDays = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
   const addNote = () => {
     if (!composer.trim()) return
@@ -58,8 +59,37 @@ function App() {
     setLetters([{ id: Date.now(), text: letter, date: 'Just now' }, ...letters])
     setLetter('')
   }
-  const recordVoice = async () => {
-    setNotes([{ id: Date.now(), author: 'You', avatar: 'A', time: 'Just now', type: 'voice', text: 'Voice note recorded (demo)', duration: 'New' }, ...notes])
+  const recorderRef = useRef(null)
+  const toggleRecording = async () => {
+    setVoiceError('')
+    if (recording) {
+      recorderRef.current?.stop()
+      setRecording(false)
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('Voice recording is not supported in this browser.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      const chunks = []
+      const startedAt = Date.now()
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+        const audioUrl = URL.createObjectURL(blob)
+        const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+        setNotes(current => [{ id: Date.now(), author: 'You', avatar: 'A', time: 'Just now', type: 'voice', text: 'Voice note', duration: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, audioUrl }, ...current])
+        stream.getTracks().forEach(track => track.stop())
+      }
+      recorderRef.current = recorder
+      recorder.start()
+      setRecording(true)
+    } catch {
+      setVoiceError('Microphone access was blocked. Allow microphone access and try again.')
+    }
   }
 
   return (
@@ -90,7 +120,7 @@ function App() {
             <div className="moon-art" aria-hidden="true"><div className="moon"/> <span className="spark s1">✧</span><span className="spark s2">·</span><span className="spark s3">✦</span></div>
           </section>
           <section className="stats-grid">
-            <div className="stat-card days-card"><div className="stat-top"><span>Since our beginning</span><span>↗</span></div><div className="stat-number">{daysTogether}<small> days</small></div><div className="stat-foot"><span className="heart-pulse">♥</span> and counting, always.</div></div>
+            <div className="stat-card days-card"><div className="stat-top"><span>A room made for</span><span>↗</span></div><div className="stat-number">02<small> people</small></div><div className="stat-foot"><span className="heart-pulse">♥</span> just the two of you.</div></div>
             <div className="stat-card"><div className="stat-top"><span>Little moments</span><Icon>✧</Icon></div><div className="stat-number">{notes.length + letters.length + 31}<small> saved</small></div><div className="stat-foot">Every small thing matters.</div></div>
             <div className="stat-card next-card"><div className="stat-top"><span>Next on our calendar</span><Icon>↗</Icon></div><div className="next-date"><b>{events[0]?.day || '—'}</b><span>{events[0]?.month || 'SOON'}</span></div><div className="next-title">{events[0]?.title || 'Something lovely'}</div></div>
           </section>
@@ -100,9 +130,9 @@ function App() {
               <div className="composer card">
                 <div className="composer-head"><span className="avatar avatar-you">A</span><div><strong>Leave a little something</strong><small>For your favourite person to find.</small></div></div>
                 <textarea value={composer} onChange={e => setComposer(e.target.value)} placeholder="Something on your mind…" rows="3"/>
-                <div className="composer-actions"><div className="composer-tools"><button title="Add a photo" onClick={() => fileRef.current?.click()}>▧</button><button title="Voice note" onClick={recordVoice}>♫</button><input ref={fileRef} type="file" accept="image/*" hidden onChange={e => e.target.files?.[0] && setComposer(`${composer} [Photo: ${e.target.files[0].name}]`)}/></div><button className="primary-button" onClick={addNote} disabled={!composer.trim()}>Leave a note <span>↗</span></button></div>
+                <div className="composer-actions"><div className="composer-tools"><button title="Add a photo" onClick={() => fileRef.current?.click()}>▧</button><button title={recording ? 'Stop recording' : 'Record voice note'} onClick={toggleRecording}>{recording ? '■' : '♫'}</button><input ref={fileRef} type="file" accept="image/*" hidden onChange={e => e.target.files?.[0] && setComposer(`${composer} [Photo: ${e.target.files[0].name}]`)}/></div><button className="primary-button" onClick={addNote} disabled={!composer.trim()}>Leave a note <span>↗</span></button></div>{voiceError && <p className="voice-error">{voiceError}</p>}
               </div>
-              <div className="timeline">{notes.map(note => <article className="moment" key={note.id}><div className="timeline-line"><span className={note.author === 'You' ? 'avatar avatar-you' : 'avatar avatar-them'}>{note.avatar}</span></div><div className="moment-body"><div className="moment-meta"><strong>{note.author}</strong><span>{note.time}</span></div>{note.type === 'voice' ? <div className="voice-card"><button className="play-button" aria-label="Play voice note">▶</button><div className="waveform">{Array.from({ length:  thirty }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17) % 25)}px` }}/>)}</div><small>{note.duration}</small></div> : <p className="moment-text">{note.text}</p>}<div className="moment-reaction">{note.mood || '♡'} <span>·</span> <button onClick={() => setNotes(notes.map(n => n.id === note.id ? { ...n, mood: n.mood === '♥' ? '♡' : '♥' } : n))}>send a little love</button></div></div></article>)}</div>
+              <div className="timeline">{notes.map(note => <article className="moment" key={note.id}><div className="timeline-line"><span className={note.author === 'You' ? 'avatar avatar-you' : 'avatar avatar-them'}>{note.avatar}</span></div><div className="moment-body"><div className="moment-meta"><strong>{note.author}</strong><span>{note.time}</span></div>{note.type === 'voice' ? <div className="voice-card">{note.audioUrl ? <audio controls preload="metadata" src={note.audioUrl}/> : <><button className="play-button" aria-label="Sample voice note">▶</button><div className="waveform">{Array.from({ length: 30 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17) % 25)}px` }}/>)}</div></>}<small>{note.duration}</small></div> : <p className="moment-text">{note.text}</p>}<div className="moment-reaction">{note.mood || '♡'} <span>·</span> <button onClick={() => setNotes(notes.map(n => n.id === note.id ? { ...n, mood: n.mood === '♥' ? '♡' : '♥' } : n))}>send a little love</button></div></div></article>)}</div>
             </div>
             <aside className="right-column">
               <div className="section-heading compact"><div><div className="eyebrow">A LITTLE WHILE FROM NOW</div><h2>Coming up</h2></div><button className="icon-button" onClick={() => setActive('calendar')}>↗</button></div>
@@ -113,7 +143,7 @@ function App() {
           </section>
         </div>}
 
-        {active === 'calendar' && <div className="page-content inner-page"><div className="eyebrow">ALL THE DAYS AHEAD</div><h1>Our <em>calendar.</em></h1><p className="subheading">Little plans, important dates, and days worth remembering.</p><div className="calendar-layout"><section className="calendar-card card"><div className="calendar-head"><button className="icon-button" onClick={() => {}}>‹</button><h2>{monthLabel}</h2><button className="icon-button" onClick={() => {}}>›</button></div><div className="calendar-grid">{['S','M','T','W','T','F','S'].map((d,i)=><span className="weekday" key={i}>{d}</span>)}{calendarDays.map((d,i)=><span key={i} className={d === now.getDate() ? 'calendar-day today' : 'calendar-day'}>{d || ''}{events.some(e => e.day === d) && <i/>}</span>)}</div><div className="calendar-legend"><span><i className="legend-today"/> Today</span><span><i className="legend-event"/> Our dates</span></div></section><section className="dates-panel"><div className="section-heading"><div><div className="eyebrow">SAVE THE DATE</div><h2>Things to look forward to</h2></div><button className="primary-button" onClick={() => setShowEvent(true)}>＋ Add date</button></div>{events.map((ev,i)=><div className="date-list-item card" key={i}><div className="event-date"><b>{ev.day}</b><small>{ev.month}</small></div><div className="event-info"><strong>{ev.title}</strong><small>{ev.detail}</small></div><span className="event-mark">♡</span></div>)}</section></div></div>}
+        {active === 'calendar' && <div className="page-content inner-page"><div className="eyebrow">ALL THE DAYS AHEAD</div><h1>Our <em>calendar.</em></h1><p className="subheading">Little plans, important dates, and days worth remembering.</p><div className="calendar-layout"><section className="calendar-card card"><div className="calendar-head"><button className="icon-button" onClick={() => setCalendarOffset(value => value - 1)}>‹</button><h2>{monthLabel}</h2><button className="icon-button" onClick={() => setCalendarOffset(value => value + 1)}>›</button></div><div className="calendar-grid">{['S','M','T','W','T','F','S'].map((d,i)=><span className="weekday" key={i}>{d}</span>)}{calendarDays.map((d,i)=><span key={i} className={calendarDate.getMonth() === now.getMonth() && calendarDate.getFullYear() === now.getFullYear() && d === now.getDate() ? 'calendar-day today' : 'calendar-day'}>{d || ''}{events.some(e => e.day === d) && <i/>}</span>)}</div><div className="calendar-legend"><span><i className="legend-today"/> Today</span><span><i className="legend-event"/> Our dates</span></div></section><section className="dates-panel"><div className="section-heading"><div><div className="eyebrow">SAVE THE DATE</div><h2>Things to look forward to</h2></div><button className="primary-button" onClick={() => setShowEvent(true)}>＋ Add date</button></div>{events.map((ev,i)=><div className="date-list-item card" key={i}><div className="event-date"><b>{ev.day}</b><small>{ev.month}</small></div><div className="event-info"><strong>{ev.title}</strong><small>{ev.detail}</small></div><span className="event-mark">♡</span></div>)}</section></div></div>}
 
         {active === 'memories' && <div className="page-content inner-page"><div className="eyebrow">A COLLECTION OF US</div><h1>Memory <em>lane.</em></h1><p className="subheading">The moments that make an ordinary day feel like something.</p><div className="memory-intro card"><div className="memory-symbol">✧</div><div><h2>Every memory has a place here.</h2><p>Photos, little notes, unexpected moments. Start collecting your favourites.</p></div></div><div className="memory-list">{notes.map(n=><div className="memory-entry card" key={n.id}><span className="memory-entry-icon">{n.type === 'voice' ? '♫' : '♡'}</span><div><small>{n.time}</small><p>{n.text}</p></div></div>)}</div></div>}
 
@@ -123,13 +153,10 @@ function App() {
 
       <nav className="mobile-nav">{navItems.map(item=><button key={item.id} className={active === item.id ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => setActive(item.id)}><span>{item.icon}</span><small>{item.label}</small></button>)}</nav>
 
-      {showRoom && <div className="modal-backdrop" onClick={() => setShowRoom(false)}><section className="modal card" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowRoom(false)}>×</button><div className="modal-symbol">⌘</div><div className="eyebrow">A PRIVATE CORNER</div><h2>{joined ? 'Your room is ready.' : 'Make this space yours.'}</h2><p>Keep this little universe between two people. Share the room code with the person you want here.</p><div className="room-code">{roomCode || 'US-2HEARTS'} <button onClick={() => { navigator.clipboard?.writeText(roomCode || 'US-2HEARTS'); setJoined(true) }}>Copy</button></div><div className="modal-divider">OR JOIN THEIR SPACE</div><input className="modal-input" value={roomCode} onChange={e => setRoomCode(e.target.value)} placeholder="Enter an invite code"/><button className="primary-button full-button" onClick={() => { setJoined(true); setShowRoom(false) }}>Continue <span>↗</span></button><small className="demo-note">Demo room flow · connect Supabase to enable secure invites.</small></section></div>}
+      {showRoom && <div className="modal-backdrop" onClick={() => setShowRoom(false)}><section className="modal card" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowRoom(false)}>×</button><div className="modal-symbol">⌘</div><div className="eyebrow">A PRIVATE CORNER</div><h2>{joined ? 'Your room is ready.' : 'Make this space yours.'}</h2><p>Keep this little universe between two people. Share the room code with the person you want here.</p><div className="room-code">{roomCode || 'US-2HEARTS'} <button onClick={() => navigator.clipboard?.writeText(roomCode || 'US-2HEARTS')}>Copy demo code</button></div><div className="modal-divider">OR JOIN THEIR SPACE</div><input className="modal-input" value={roomCode} onChange={e => setRoomCode(e.target.value)} placeholder="Enter an invite code"/><button className="primary-button full-button" onClick={() => setShowRoom(false)}>Close preview <span>↗</span></button><small className="demo-note">Preview only — secure room creation and invite verification need a backend.</small></section></div>}
       {showEvent && <div className="modal-backdrop" onClick={() => setShowEvent(false)}><section className="modal card" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowEvent(false)}>×</button><div className="modal-symbol">♡</div><div className="eyebrow">SAVE A LITTLE MOMENT</div><h2>Add to our calendar.</h2><input className="modal-input" value={eventTitle} onChange={e => setEventTitle(e.target.value)} placeholder="What should we remember?"/><button className="primary-button full-button" onClick={addEvent}>Save this date ↗</button></section></div>}
     </main>
   )
 }
-
-const thirty =  thirtyValue()
-function thirtyValue() { return 30 }
 
 export default App
