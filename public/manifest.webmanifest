@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "us-space — a little place for two",
+  "short_name": "us-space",
+  "description": "A private shared space for two people.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101014",
+  "theme_color": "#101014",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/us-space.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
