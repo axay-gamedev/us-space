@@ -455,7 +455,7 @@ alter table public.memories replica identity full;
 alter table public.room_members replica identity full;
 
 -- Realtime topics are private and only current room members may subscribe/publish presence.
-alter table realtime.messages enable row level security;
+-- Supabase already enables RLS on realtime.messages; only add policies here.
 drop policy if exists "room_members_select_private_realtime_topic" on realtime.messages;
 create policy "room_members_select_private_realtime_topic" on realtime.messages
 for select to authenticated
