@@ -358,7 +358,7 @@ create policy "reactions_read_room" on public.message_reactions for select to au
 drop policy if exists "reactions_insert_self" on public.message_reactions;
 create policy "reactions_insert_self" on public.message_reactions for insert to authenticated
 with check (user_id = auth.uid() and public.is_room_member(room_id)
-  and exists (select 1 from public.messages m where m.id = message_id and m.room_id = room_id));
+  and exists (select 1 from public.messages m where m.id = public.message_reactions.message_id and m.room_id = public.message_reactions.room_id));
 drop policy if exists "reactions_delete_self" on public.message_reactions;
 create policy "reactions_delete_self" on public.message_reactions for delete to authenticated using (user_id = auth.uid());
 
