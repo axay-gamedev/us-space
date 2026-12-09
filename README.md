@@ -36,7 +36,8 @@ A private, mobile-first shared space for exactly two people: a relationship log,
    npm install --save-dev supabase
    npx supabase login
    npx supabase link --project-ref YOUR_PROJECT_REF
-   npx supabase db push
+   npx supabase db push --dry-run --remote
+   npx supabase db push --remote
    ```
    The migration in `supabase/migrations` creates the schema, one-use invites, private media bucket, Realtime publication membership, and Row Level Security policies.
 4. In **Authentication → URL Configuration**, set your local Site URL to `http://localhost:5173`. Add your deployed domain to the Redirect URLs too.
