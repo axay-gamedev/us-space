@@ -77,7 +77,6 @@ function App() {
   const recordingStartRef = useRef(0)
   const chatEndRef = useRef(null)
   const photoInputRef = useRef(null)
-  const voiceInputRef = useRef(null)
 
   const currentDate = new Date()
   const calendarDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + calendarOffset, 1)
@@ -311,7 +310,7 @@ function App() {
     setRoomBusy(true)
     const code = makeInviteCode()
     try {
-      const { data: roomId, error: createError } = await supabase.rpc('create_private_room', {
+      const { error: createError } = await supabase.rpc('create_private_room', {
         p_room_name: roomName.trim() || 'our little universe',
         p_display_name: displayName.trim(),
         p_invite_code: code,
@@ -476,7 +475,7 @@ function App() {
     const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
     const path = `${room.id}/${user.id}/${crypto.randomUUID()}.${extension}`
     const { error: uploadError } = await supabase.storage.from(MEDIA_BUCKET).upload(path, file, {
-      contentType: file.type || 'application/octet-stream',
+      contentType: (file.type || 'application/octet-stream').split(';')[0],
       upsert: false,
     })
     if (uploadError) throw uploadError
@@ -667,7 +666,6 @@ function App() {
     )
   }
 
-  const myEvents = events.filter(item => item.event_date === new Date().toISOString().slice(0, 10))
   const visibleLetters = entries.filter(entry => entry.entry_type === 'letter')
   const visibleNotes = entries.filter(entry => entry.entry_type === 'note')
   const eventsInMonth = events.filter(item => {
@@ -735,7 +733,7 @@ function App() {
 
           {active === 'memories' && <section className="inner-page"><div className="eyebrow">A COLLECTION OF US</div><h1>Memory <em>lane.</em></h1><p className="subheading">The moments that make an ordinary day feel like something.</p><div className="memory-upload card"><div><div className="eyebrow">KEEP THIS ONE</div><h2>Add a memory</h2><p>Choose a photo and add a little caption. It will be saved privately for both of you.</p></div><input value={memoryCaption} onChange={e => setMemoryCaption(e.target.value)} placeholder="A tiny note about this moment…"/><input ref={photoInputRef} type="file" accept="image/*" hidden onChange={uploadMemory}/><button className="primary-button" disabled={busyAction === 'memory'} onClick={() => photoInputRef.current?.click()}>{busyAction === 'memory' ? 'Uploading…' : '＋ Choose a photo'}</button></div><div className="memory-grid">{memories.map(memory => <article className="memory-card card" key={memory.id}>{memory.media_url ? <img src={memory.media_url} alt={memory.caption || 'A shared memory'}/> : <div className="memory-image-placeholder">Photo unavailable</div>}<div className="memory-card-copy"><small>{memory.author_name} · {formatDate(memory.created_at)}</small><p>{memory.caption || 'A moment worth keeping.'}</p><button className="delete-button" onClick={() => deleteMemory(memory)} aria-label="Delete memory">×</button></div></article>)}</div>{!memories.length && <EmptyState icon="♡" title="Every memory has a place here." text="Add your first photograph to start collecting your favourites."/>}</section>}
 
-          {active === 'letters' && <section className="inner-page"><div className="eyebrow">WORDS TO KEEP</div><h1>Little <em>letters.</em></h1><p className="subheading">Write something they can come back to whenever they need it.</p><form className="letter-compose card" onSubmit={sendLetter}><div className="letter-top"><span>✉</span><small>A LETTER FOR YOUR PERSON</small></div><textarea rows="7" value={letterText} onChange={e => setLetterText(e.target.value)} placeholder="Dear you, …" maxLength={10000}/><label className="unlock-label">Keep it sealed until (optional)<input type="datetime-local" value={letterUnlock} onChange={e => setLetterUnlock(e.target.value)} min={new Date().toISOString().slice(0, 16)}/></label><div className="letter-bottom"><span>Some words are worth keeping.</span><button className="primary-button" disabled={!letterText.trim() || busyAction === 'letter'}>Save letter ↗</button></div></form><div className="saved-letters">{visibleLetters.map(letter => { const locked = letter.unlock_at && new Date(letter.unlock_at) > new Date() && letter.author_id !== user.id; return <article className="saved-letter card" key={letter.id}><small>{letter.author_id === user.id ? 'FROM YOU' : 'FROM YOUR PERSON'} · {formatDate(letter.created_at)}</small>{letter.unlock_at && <div className="letter-seal">{new Date(letter.unlock_at) > new Date() ? '◷ Sealed until ' + formatDate(letter.unlock_at) : '✧ Opened for you'}</div>}<p>{letter.body}</p><span>♡</span></article>})}{!visibleLetters.length && <EmptyState icon="✉" title="Some words are worth waiting for." text="Write a letter, or seal one for a future date."/>}</div></section>}
+          {active === 'letters' && <section className="inner-page"><div className="eyebrow">WORDS TO KEEP</div><h1>Little <em>letters.</em></h1><p className="subheading">Write something they can come back to whenever they need it.</p><form className="letter-compose card" onSubmit={sendLetter}><div className="letter-top"><span>✉</span><small>A LETTER FOR YOUR PERSON</small></div><textarea rows="7" value={letterText} onChange={e => setLetterText(e.target.value)} placeholder="Dear you, …" maxLength={10000}/><label className="unlock-label">Keep it sealed until (optional)<input type="datetime-local" value={letterUnlock} onChange={e => setLetterUnlock(e.target.value)} min={new Date().toISOString().slice(0, 16)}/></label><div className="letter-bottom"><span>Some words are worth keeping.</span><button className="primary-button" disabled={!letterText.trim() || busyAction === 'letter'}>Save letter ↗</button></div></form><div className="saved-letters">{visibleLetters.map(letter => { return <article className="saved-letter card" key={letter.id}><small>{letter.author_id === user.id ? 'FROM YOU' : 'FROM YOUR PERSON'} · {formatDate(letter.created_at)}</small>{letter.unlock_at && <div className="letter-seal">{new Date(letter.unlock_at) > new Date() ? '◷ Sealed until ' + formatDate(letter.unlock_at) : '✧ Opened for you'}</div>}<p>{letter.body}</p><span>♡</span></article>})}{!visibleLetters.length && <EmptyState icon="✉" title="Some words are worth waiting for." text="Write a letter, or seal one for a future date."/>}</div></section>}
         </div>
         <footer className="footer"><span>us-space <b>✳</b> a little place for two.</span><span>PRIVATE BY DESIGN · ROOM OF TWO</span></footer>
       </section>
