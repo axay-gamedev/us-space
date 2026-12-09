@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import './App.css'
 
@@ -29,7 +29,7 @@ function initials(name = '?') {
 
 function App() {
   const [session, setSession] = useState(null)
-  const [authLoading, setAuthLoading] = useState(true)
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
   const [bootLoading, setBootLoading] = useState(false)
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -81,11 +81,9 @@ function App() {
 
   const currentDate = new Date()
   const calendarDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + calendarOffset, 1)
-  const calendarDays = useMemo(() => {
-    const first = calendarDate.getDay()
-    const count = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 0).getDate()
-    return [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)]
-  }, [calendarDate.getFullYear(), calendarDate.getMonth()])
+  const firstCalendarWeekday = calendarDate.getDay()
+  const daysInCalendarMonth = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 0).getDate()
+  const calendarDays = [...Array(firstCalendarWeekday).fill(null), ...Array.from({ length: daysInCalendarMonth }, (_, i) => i + 1)]
   const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(calendarDate)
   const otherMember = members.find(member => member.id !== user?.id)
   const myName = profile?.display_name || user?.user_metadata?.display_name || 'You'
@@ -190,21 +188,33 @@ function App() {
   }, [refreshRoomData])
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false)
-      return
-    }
+    if (!supabase) return
     let alive = true
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!alive) return
       if (sessionError) setError(sessionError.message)
+      const nextUser = data.session?.user || null
       setSession(data.session)
-      setUser(data.session?.user || null)
+      setUser(nextUser)
+      setDisplayName(nextUser?.user_metadata?.display_name || '')
+      setBootLoading(Boolean(nextUser))
       setAuthLoading(false)
     })
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      const nextUser = nextSession?.user || null
       setSession(nextSession)
-      setUser(nextSession?.user || null)
+      setUser(nextUser)
+      setDisplayName(nextUser?.user_metadata?.display_name || '')
+      setBootLoading(Boolean(nextUser))
+      if (!nextUser) {
+        setRoom(null)
+        setProfile(null)
+        setMembers([])
+        setMessages([])
+        setEvents([])
+        setEntries([])
+        setMemories([])
+      }
     })
     return () => {
       alive = false
@@ -213,20 +223,8 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (user) {
-      setDisplayName(user.user_metadata?.display_name || '')
-      loadRoom(user)
-    } else {
-      setRoom(null)
-      setProfile(null)
-      setMembers([])
-      setMessages([])
-      setEvents([])
-      setEntries([])
-      setMemories([])
-      setBootLoading(false)
-    }
-  }, [user?.id, loadRoom])
+    if (user) loadRoom(user)
+  }, [user, loadRoom])
 
   useEffect(() => {
     if (!supabase || !room?.id || !user?.id) return
