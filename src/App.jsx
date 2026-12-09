@@ -230,8 +230,8 @@ function App() {
 
   useEffect(() => {
     if (!supabase || !room?.id || !user?.id) return
-    const channel = supabase.channel('private-room-' + room.id, {
-      config: { presence: { key: user.id } },
+    const channel = supabase.channel('private-room:' + room.id, {
+      config: { private: true, presence: { key: user.id } },
     })
     const refresh = () => refreshRoomData(room.id).catch(err => setError(err.message))
     const unlockTimer = window.setInterval(refresh, 30_000)
