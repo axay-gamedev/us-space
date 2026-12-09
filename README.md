@@ -84,3 +84,7 @@ npm run build
 npm run lint
 npm run preview
 ```
+
+## Migration troubleshooting
+
+If Supabase reports `ERROR: must be owner of table messages` at `ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY`, pull the latest `main` branch and rerun the migration. Supabase already enables RLS on its managed `realtime.messages` table; migrations should create policies there, not alter the table itself.
