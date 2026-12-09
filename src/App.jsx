@@ -70,6 +70,7 @@ function App() {
   const [busyAction, setBusyAction] = useState('')
   const [recording, setRecording] = useState(false)
   const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [clockNow, setClockNow] = useState(() => new Date())
 
   const recorderRef = useRef(null)
   const streamRef = useRef(null)
@@ -233,6 +234,7 @@ function App() {
       config: { presence: { key: user.id } },
     })
     const refresh = () => refreshRoomData(room.id).catch(err => setError(err.message))
+    const unlockTimer = window.setInterval(refresh, 30_000)
     channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: 'room_id=eq.' + room.id }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions', filter: 'room_id=eq.' + room.id }, refresh)
@@ -250,6 +252,7 @@ function App() {
         }
       })
     return () => {
+      window.clearInterval(unlockTimer)
       supabase.removeChannel(channel)
       setOnlineUsers([])
     }
@@ -258,6 +261,11 @@ function App() {
   useEffect(() => {
     if (active === 'chat') chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, active])
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => setClockNow(new Date()), 30_000)
+    return () => window.clearInterval(clockTimer)
+  }, [])
 
   useEffect(() => {
     if (!recording) return
@@ -692,7 +700,7 @@ function App() {
       <section className="main-column">
         <header className="topbar">
           <div className="mobile-brand"><span className="brand-mark">u.</span> us-space</div>
-          <div className="top-date"><span className="live-dot"/> YOUR LITTLE UNIVERSE <span className="top-separator">/</span> {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(currentDate).toUpperCase()}</div>
+          <div className="top-date"><span className="live-dot"/> YOUR LITTLE UNIVERSE <span className="top-separator">/</span> {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(clockNow).toUpperCase()} · {clockNow.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
           <button className="profile-button" onClick={() => setShowRoomSettings(true)}><span className="avatar avatar-you">{initials(myName)}</span><span className="avatar avatar-them">{otherMember ? initials(otherName) : '·'}</span><span className="profile-label">{otherMember ? (onlineUsers.includes(otherMember.id) ? 'Together now' : 'Our room') : 'Invite them'}</span></button>
         </header>
 
