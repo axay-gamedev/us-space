@@ -454,6 +454,22 @@ alter table public.journal_entries replica identity full;
 alter table public.memories replica identity full;
 alter table public.room_members replica identity full;
 
+-- Realtime topics are private and only current room members may subscribe/publish presence.
+drop policy if exists "room_members_select_private_realtime_topic" on realtime.messages;
+create policy "room_members_select_private_realtime_topic" on realtime.messages
+for select to authenticated
+using (
+  realtime.topic() like 'private-room:%'
+  and public.is_room_member(split_part(realtime.topic(), ':', 2)::uuid)
+);
+drop policy if exists "room_members_insert_private_realtime_topic" on realtime.messages;
+create policy "room_members_insert_private_realtime_topic" on realtime.messages
+for insert to authenticated
+with check (
+  realtime.topic() like 'private-room:%'
+  and public.is_room_member(split_part(realtime.topic(), ':', 2)::uuid)
+);
+
 -- Enable Realtime publication for shared data (safe to rerun).
 do $$
 declare t text;
