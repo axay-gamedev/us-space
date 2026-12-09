@@ -17,5 +17,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install
+      - name: Lint source
+        run: npm run lint
       - name: Build production bundle
         run: npm run build
